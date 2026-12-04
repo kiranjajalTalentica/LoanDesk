@@ -8,7 +8,9 @@
     "build": "tsc",
     "lint": "eslint src tests",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "start:provider": "node --env-file=.env dist/src/mock-provider/server.js",
+    "start:listener": "node --env-file=.env dist/src/mock-provider/listener.js"
   },
   "keywords": [],
   "author": "",
