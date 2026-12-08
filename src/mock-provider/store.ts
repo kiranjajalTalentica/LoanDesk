@@ -7,10 +7,8 @@ import type {
   ProviderStatus,
 } from './types';
 
-// In-memory storage
 const requests = new Map<string, ProviderRequest>();
 
-// Create a new provider request
 export function createRequest(
   type: ProviderRequestType,
   borrowerId: string,
@@ -31,14 +29,12 @@ export function createRequest(
   return request;
 }
 
-// Get request using ID
 export function getRequest(
   requestId: string,
 ): ProviderRequest | undefined {
   return requests.get(requestId);
 }
 
-// Update request status
 export function updateRequestStatus(
   requestId: string,
   status: ProviderStatus,
@@ -60,7 +56,6 @@ export function updateRequestStatus(
   return updatedRequest;
 }
 
-// Get all requests
 export function getAllRequests(): ProviderRequest[] {
   return Array.from(requests.values());
 }

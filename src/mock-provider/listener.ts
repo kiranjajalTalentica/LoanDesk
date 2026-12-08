@@ -13,7 +13,6 @@ const PORT = Number(process.env.WEBHOOK_PORT ?? 5000);
 const WEBHOOK_SECRET =
   process.env.WEBHOOK_SECRET ?? 'local-development-secret';
 
-// Read the raw request body
 function readRawBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -30,7 +29,6 @@ function readRawBody(req: IncomingMessage): Promise<Buffer> {
   });
 }
 
-// Verify webhook signature
 function verifySignature(
   rawBody: Buffer,
   signature: string,
@@ -63,7 +61,6 @@ function verifySignature(
   );
 }
 
-// Validate webhook payload
 function isValidWebhookPayload(
   value: unknown,
 ): value is ProviderWebhookPayload {
@@ -87,7 +84,6 @@ function isValidWebhookPayload(
   );
 }
 
-// Create webhook listener
 const server = createServer(async (req, res) => {
   if (
     req.method !== 'POST' ||
