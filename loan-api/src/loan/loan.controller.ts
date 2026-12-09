@@ -10,9 +10,9 @@ export class LoanController {
         return this.loanService.createLoanApplication(body.borrowerId, body.loanAmount, body.tenure);
     }
 
-    @Get(':id')
-    getLoanApplication(@Param('id') id: string) {
-        return this.loanService.getLoanApplicationById(id);
+    @Get(':loanApplicationId')
+    getLoanApplication(@Param('loanApplicationId') loanApplicationId: string) {
+        return this.loanService.getLoanApplicationById(loanApplicationId);
     }
 
     @Get()
@@ -20,8 +20,13 @@ export class LoanController {
         return this.loanService.getAllLoanApplications();
     }
 
-    @Get(':id/schedule')
-    getLoanSchedule(@Param('id') id: string) {
-        return this.loanService.getLoanSchedule(id);
+    @Get(':loanApplicationId/schedule')
+    getLoanSchedule(@Param('loanApplicationId') loanApplicationId: string) {
+        return this.loanService.getLoanSchedule(loanApplicationId);
+    }
+
+    @Post(':loanApplicationId/approve')
+    approveLoanApplication(@Param('loanApplicationId') loanApplicationId: string) {
+        return this.loanService.approveLoan((loanApplicationId))
     }
 }

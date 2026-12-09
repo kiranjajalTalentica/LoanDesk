@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { BorrowerEntity } from './borrower.entity.js';
 
 export interface Borrower {
   id: string;
@@ -9,20 +12,22 @@ export interface Borrower {
 
 @Injectable()
 export class BorrowerService {
-    private borrowers: Borrower[] = [];
+    constructor(
+        @InjectRepository(BorrowerEntity)
+        private readonly borrowerRepository: Repository<BorrowerEntity>
+    ) {}
 
-    createBorrower(data: Omit<Borrower, 'id'>): Borrower {
-        const borrower: Borrower = { id: `${this.borrowers.length + 1}`, ...data };
-        this.borrowers.push(borrower);
-        return borrower;
+    async createBorrower(data: Partial<Borrower>): Promise<Borrower> {
+        const borrower = this.borrowerRepository.create(data);
+        return this.borrowerRepository.save(borrower);
     }
 
-    findBorrowerById(id: string): Borrower | undefined {
-        return this.borrowers.find(borrower => borrower.id === id);
+    async findBorrowerById(id: string): Promise<Borrower | null> {
+        return this.borrowerRepository.findOne({ where: { id } });
     }
 
-    getAllBorrowers(): Borrower[] {
-        return this.borrowers;
+    async getAllBorrowers(): Promise<Borrower[]> {
+        return this.borrowerRepository.find();
     }
 
 }
