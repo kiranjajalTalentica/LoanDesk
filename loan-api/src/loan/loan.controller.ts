@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Post, Param } from '@nestjs/common';
 import { LoanService } from './loan.service.js';
+import { CreateLoanApplicationDto } from './dto/create-loan-application.dto';
 
 @Controller('loan')
 export class LoanController {
     constructor(private readonly loanService: LoanService) {}
     
     @Post()
-    createLoanApplication(@Body() body: {borrowerId: string, loanAmount: number, tenure: number}) {
+    createLoanApplication(@Body() body: CreateLoanApplicationDto) {
         return this.loanService.createLoanApplication(body.borrowerId, body.loanAmount, body.tenure);
     }
 

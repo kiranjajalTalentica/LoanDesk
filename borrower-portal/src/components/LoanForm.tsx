@@ -1,9 +1,12 @@
 
 interface LoanFormProps {
+  name: string;
   amount: number;
   tenure: number;
   pan: string;
   mobile: string;
+  isSubmitting: boolean;
+  onNameChange: (value: string) => void;
   onAmountChange: (value: number) => void;
   onTenureChange: (value: number) => void;
   onPanChange: (value: string) => void;
@@ -12,10 +15,13 @@ interface LoanFormProps {
 }
 
 function LoanForm({
+  name,
   amount,
   tenure,
   pan,
   mobile,
+  isSubmitting,
+  onNameChange,
   onAmountChange,
   onTenureChange,
   onPanChange,
@@ -29,6 +35,17 @@ function LoanForm({
         onSubmit();
       }}
     >
+        <div className="form-group">
+        <label htmlFor="name">Name</label>
+        <input
+          id="name"
+          type="string"
+          value={name}
+          onChange={(event) =>
+            onNameChange(event.target.value)
+          }
+        />
+      </div>
       <div className="form-group">
         <label htmlFor="amount">Loan Amount (₹)</label>
         <input
@@ -81,7 +98,9 @@ function LoanForm({
         />
       </div>
 
-      <button type="submit">Submit Application</button>
+      <button type="submit" disabled={isSubmitting}>
+        {isSubmitting ? 'Submitting...' : 'Submit Application'}
+      </button>
     </form>
   );
 }
