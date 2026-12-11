@@ -5,7 +5,11 @@ import LoanForm from '../components/LoanForm';
 import EmiPreview from '../components/EmiPreview';
 import '../App.css';
 
-function ApplyLoan() {
+interface ApplyLoanProps {
+  onApplicationCreated: (applicationId: string) => void;
+}
+
+function ApplyLoan({ onApplicationCreated }: ApplyLoanProps) {
   const [amount, setAmount] = useState(500000);
   const [tenure, setTenure] = useState(36);
   const [pan, setPan] = useState('');
@@ -57,6 +61,7 @@ function ApplyLoan() {
             method: 'POST',
             headers: {
             'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
             },
             body: JSON.stringify({ name, pan, mobile }),
         },
@@ -74,6 +79,7 @@ function ApplyLoan() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
           },
           body: JSON.stringify({
             borrowerId: borrower.id,
@@ -89,6 +95,8 @@ function ApplyLoan() {
             loanApplication.message || 'Failed to create loan application',
           );
         }
+
+        onApplicationCreated(loanApplication.loanApplicationId);
 
         setSuccessMessage(
           `Loan application created successfully! Application ID: ${loanApplication.loanApplicationId}`,

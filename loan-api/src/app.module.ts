@@ -7,7 +7,11 @@ import { KycModule } from './kyc/kyc.module.js';
 import { MandateModule } from './mandate/mandate.module.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module';
 import Joi from 'joi';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard } from './auth/guards/jwt-auth/jwt-auth.guard'
+import { RolesGuard } from './auth/guards/roles/roles.guard';
 
 @Module({
   imports: [
@@ -39,9 +43,20 @@ import Joi from 'joi';
     BorrowerModule,
     LoanModule,
     KycModule,
-    MandateModule
+    MandateModule,
+    AuthModule
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
 })
 export class AppModule {}

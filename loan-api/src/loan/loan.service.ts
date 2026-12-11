@@ -51,9 +51,14 @@ export class LoanService {
         return await this.loanApplicationRepository.save(loanApplication);
     }
 
-    async getLoanApplicationById(loanApplicationId: string): Promise<LoanApplicationEntity> {
+    async getLoanApplicationById(
+        loanApplicationId: string,
+    ): Promise<LoanApplicationEntity> {
         const loanApplication = await this.loanApplicationRepository.findOne({
             where: { loanApplicationId },
+            relations: {
+                borrower: true,
+            },
         });
 
         if (!loanApplication) {

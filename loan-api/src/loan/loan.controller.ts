@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Post, Param } from '@nestjs/common';
 import { LoanService } from './loan.service.js';
 import { CreateLoanApplicationDto } from './dto/create-loan-application.dto';
+import { Roles } from '../auth/decorators/roles/roles.decorator';
+import { UserRole } from '../auth/enums/user-role.enum';
 
 @Controller('loan')
 export class LoanController {
@@ -26,6 +28,7 @@ export class LoanController {
         return this.loanService.getLoanSchedule(loanApplicationId);
     }
 
+    @Roles(UserRole.CREDIT)
     @Post(':loanApplicationId/approve')
     approveLoanApplication(@Param('loanApplicationId') loanApplicationId: string) {
         return this.loanService.approveLoan((loanApplicationId))
