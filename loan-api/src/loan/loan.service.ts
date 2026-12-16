@@ -68,87 +68,108 @@ export class LoanService {
         return loanApplication;
     }
 
-    getAllLoanApplications(): Promise<LoanApplicationEntity[]> {
-        return this.loanApplicationRepository.find();
+    async getAllLoanApplications(page = 1, pageSize = 10) {
+      const safePage = Math.max(1, page);
+      const safePageSize = Math.min(100, Math.max(1, pageSize));
+
+      const [items, total] = await this.loanApplicationRepository.findAndCount({
+        relations: {
+            borrower: true,
+        },
+
+        skip: (safePage - 1) * safePageSize,
+        take: safePageSize,
+        order: {
+            loanApplicationId: 'DESC',
+        },
+      });
+
+      return {
+        items,
+        total,
+        page: safePage,
+        pageSize: safePageSize,
+        totalPages: Math.ceil(total / safePageSize),
+      };
     }
 
     async getLoanSchedule(id: string) {
-        const loanApplication = await this.getLoanApplicationById(id);
+      const loanApplication = await this.getLoanApplicationById(id);
 
-        const amortizationSchedule = generateAmortizationSchedule({
-            principal: Number(loanApplication.loanAmount),
-            annualInterestRate: Number(loanApplication.annualInterestRate),
-            tenureMonths: loanApplication.tenure,
-        });
+      const amortizationSchedule = generateAmortizationSchedule({
+          principal: Number(loanApplication.loanAmount),
+          annualInterestRate: Number(loanApplication.annualInterestRate),
+          tenureMonths: loanApplication.tenure,
+      });
 
-        return amortizationSchedule;
+      return amortizationSchedule;
     }
 
     async approveLoan(loanApplicationId: string) {
-        return this.dataSource.transaction(async (manager) => {
-            const application = await manager
-                .getRepository(LoanApplicationEntity)
-                .findOne({ where: { loanApplicationId } });
+      return this.dataSource.transaction(async (manager) => {
+          const application = await manager
+              .getRepository(LoanApplicationEntity)
+              .findOne({ where: { loanApplicationId } });
 
-            if (!application) {
-                throw new NotFoundException('Loan application not found');
-            }
+          if (!application) {
+              throw new NotFoundException('Loan application not found');
+          }
 
-            if (application.status !== 'PENDING') {
-                throw new Error('Only pending applications can be approved');
-            }
+          if (application.status !== 'PENDING') {
+              throw new Error('Only pending applications can be approved');
+          }
 
-            const loanRepository = manager.getRepository(LoanEntity);
+          const loanRepository = manager.getRepository(LoanEntity);
 
-            const loan = loanRepository.create({
-                application,
-                principalAmount: Number(application.loanAmount),
-                tenure: application.tenure,
-                interestRate: Number(application.annualInterestRate),
-                outstandingBalance: Number(application.loanAmount),
-                status: 'ACTIVE',
-            });
+          const loan = loanRepository.create({
+              application,
+              principalAmount: Number(application.loanAmount),
+              tenure: application.tenure,
+              interestRate: Number(application.annualInterestRate),
+              outstandingBalance: Number(application.loanAmount),
+              status: 'ACTIVE',
+          });
 
-            const savedLoan = await loanRepository.save(loan);
+          const savedLoan = await loanRepository.save(loan);
 
-            const schedule = generateAmortizationSchedule({
-                principal: Number(application.loanAmount),
-                annualInterestRate: Number(application.annualInterestRate),
-                tenureMonths: application.tenure,
-            });
+          const schedule = generateAmortizationSchedule({
+              principal: Number(application.loanAmount),
+              annualInterestRate: Number(application.annualInterestRate),
+              tenureMonths: application.tenure,
+          });
 
-            const installmentRepository = manager.getRepository(EmiInstallmentEntity);
+          const installmentRepository = manager.getRepository(EmiInstallmentEntity);
 
-            const installments = schedule.schedule.map((entry) => {
-                const dueDate = new Date();
-                dueDate.setDate(1);
-                dueDate.setMonth(dueDate.getMonth() + entry.month);
+          const installments = schedule.schedule.map((entry) => {
+              const dueDate = new Date();
+              dueDate.setDate(1);
+              dueDate.setMonth(dueDate.getMonth() + entry.month);
 
-                return installmentRepository.create({
-                    loan: savedLoan,
-                    installmentNumber: entry.month,
-                    dueDate,
-                    principalAmount: entry.principalPaid,
-                    interestAmount: entry.interestPaid,
-                    totalAmount: entry.emi,
-                    amountPaid: 0,
-                    status: 'PENDING',
-                });
-            });
+              return installmentRepository.create({
+                  loan: savedLoan,
+                  installmentNumber: entry.month,
+                  dueDate,
+                  principalAmount: entry.principalPaid,
+                  interestAmount: entry.interestPaid,
+                  totalAmount: entry.emi,
+                  amountPaid: 0,
+                  status: 'PENDING',
+              });
+          });
 
-            const savedInstallments = await installmentRepository.save(installments);
+          const savedInstallments = await installmentRepository.save(installments);
 
-            application.status = 'APPROVED';
-            await manager.getRepository(LoanApplicationEntity).save(application);
+          application.status = 'APPROVED';
+          await manager.getRepository(LoanApplicationEntity).save(application);
 
-            return {
-                loan: {
-                    ...savedLoan,
-                    application,
-                },
-                installments: savedInstallments,
-            };
-        });
+          return {
+              loan: {
+                  ...savedLoan,
+                  application,
+              },
+              installments: savedInstallments,
+          };
+      });
     }
 }
 

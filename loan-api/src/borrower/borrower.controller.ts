@@ -8,7 +8,7 @@ export class BorrowerController {
     constructor(private readonly borrowerService: BorrowerService) {}
 
     @Post()
-    createBorrower(@Body() body: CreateBorrowerDto, @Body('pan', ParsePanPipe) pan: string,) {
+    createBorrower(@Body() body: CreateBorrowerDto, @Body('pan', ParsePanPipe) pan: string) {
         return this.borrowerService.createBorrower({
             ...body,
             pan

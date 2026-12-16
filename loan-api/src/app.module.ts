@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { BorrowerModule } from './borrower/borrower.module.js';
@@ -12,6 +12,8 @@ import Joi from 'joi';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth/jwt-auth.guard'
 import { RolesGuard } from './auth/guards/roles/roles.guard';
+import { CorrelationIdMiddleware } from './common/middleware/correlation-id/correlation-id.middleware';
+import { AuditModule } from './audit/audit.module.js';
 
 @Module({
   imports: [
@@ -44,7 +46,8 @@ import { RolesGuard } from './auth/guards/roles/roles.guard';
     LoanModule,
     KycModule,
     MandateModule,
-    AuthModule
+    AuthModule,
+    AuditModule
   ],
   controllers: [AppController],
   providers: [
@@ -59,4 +62,8 @@ import { RolesGuard } from './auth/guards/roles/roles.guard';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule{
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(CorrelationIdMiddleware).forRoutes({path: '*', method: RequestMethod.ALL})
+  }
+}

@@ -1,36 +1,63 @@
-import { Body, Controller, Get, Post, Param } from '@nestjs/common';
+
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Param,
+  Query,
+  UseInterceptors,
+  ParseIntPipe,
+  DefaultValuePipe,
+} from '@nestjs/common';
+
 import { LoanService } from './loan.service.js';
 import { CreateLoanApplicationDto } from './dto/create-loan-application.dto';
 import { Roles } from '../auth/decorators/roles/roles.decorator';
 import { UserRole } from '../auth/enums/user-role.enum';
+import { AuditInterceptor } from '../audit/interceptors/audit.interceptor';
 
 @Controller('loan')
 export class LoanController {
-    constructor(private readonly loanService: LoanService) {}
-    
-    @Post()
-    createLoanApplication(@Body() body: CreateLoanApplicationDto) {
-        return this.loanService.createLoanApplication(body.borrowerId, body.loanAmount, body.tenure);
-    }
+  constructor(private readonly loanService: LoanService) {}
 
-    @Get(':loanApplicationId')
-    getLoanApplication(@Param('loanApplicationId') loanApplicationId: string) {
-        return this.loanService.getLoanApplicationById(loanApplicationId);
-    }
+  @Post()
+  createLoanApplication(@Body() body: CreateLoanApplicationDto) {
+    return this.loanService.createLoanApplication(
+      body.borrowerId,
+      body.loanAmount,
+      body.tenure,
+    );
+  }
 
-    @Get()
-    getAllLoanApplications() {
-        return this.loanService.getAllLoanApplications();
-    }
+  @Get(':loanApplicationId')
+  getLoanApplication(
+    @Param('loanApplicationId') loanApplicationId: string,
+  ) {
+    return this.loanService.getLoanApplicationById(loanApplicationId);
+  }
 
-    @Get(':loanApplicationId/schedule')
-    getLoanSchedule(@Param('loanApplicationId') loanApplicationId: string) {
-        return this.loanService.getLoanSchedule(loanApplicationId);
-    }
+  @Get()
+  getAllLoanApplications(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('pageSize', new DefaultValuePipe(10), ParseIntPipe) pageSize: number,
+  ) {
+    return this.loanService.getAllLoanApplications(page, pageSize);
+  }
 
-    @Roles(UserRole.CREDIT)
-    @Post(':loanApplicationId/approve')
-    approveLoanApplication(@Param('loanApplicationId') loanApplicationId: string) {
-        return this.loanService.approveLoan((loanApplicationId))
-    }
+  @Get(':loanApplicationId/schedule')
+  getLoanSchedule(
+    @Param('loanApplicationId') loanApplicationId: string,
+  ) {
+    return this.loanService.getLoanSchedule(loanApplicationId);
+  }
+
+  @Roles(UserRole.CREDIT)
+  @UseInterceptors(AuditInterceptor)
+  @Post(':loanApplicationId/approve')
+  approveLoanApplication(
+    @Param('loanApplicationId') loanApplicationId: string,
+  ) {
+      return this.loanService.approveLoan(loanApplicationId);
+  }
 }
