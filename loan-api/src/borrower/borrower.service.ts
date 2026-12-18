@@ -26,16 +26,9 @@ export class BorrowerService {
 }
 
     async createBorrower(data: Partial<Borrower>): Promise<Borrower> {
-        console.log('1. Incoming borrower data:', data);
-
         const borrower = this.borrowerRepository.create(data);
-        console.log('2. Entity created:', borrower);
-
         const savedBorrower = await this.borrowerRepository.save(borrower);
-        console.log('3. Borrower saved:', savedBorrower);
-
         const maskedBorrower = this.maskBorrowerPan(savedBorrower);
-        console.log('4. Masked borrower:', maskedBorrower);
 
         return maskedBorrower;
     }

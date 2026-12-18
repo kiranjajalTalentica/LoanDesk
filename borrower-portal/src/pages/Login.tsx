@@ -46,31 +46,43 @@ function Login({ onLogin }: LoginProps) {
   }
 
   return (
-    <div>
-      <h1>LoanDesk Login</h1>
+    <main className="login-page">
+      <div className="login-card">
+        <h1>LoanDesk</h1>
+        <p className="login-subtitle">Sign in to manage loan applications</p>
 
-      <form onSubmit={handleLogin}>
-        <input
-          type="tel"
-          placeholder="Mobile number"
-          value={mobile}
-          maxLength={10}
-          onChange={(event) => setMobile(event.target.value)}
-        />
+        <form className="login-form" onSubmit={handleLogin}>
+          <div className="form-group">
+            <label htmlFor="login-mobile">Mobile number</label>
+            <input
+              id="login-mobile"
+              type="tel"
+              placeholder="Enter 10-digit mobile number"
+              value={mobile}
+              maxLength={10}
+              onChange={(event) => setMobile(event.target.value)}
+            />
+          </div>
 
-        <input
-          type="text"
-          placeholder="Enter OTP"
-          value={otp}
-          maxLength={6}
-          onChange={(event) => setOtp(event.target.value)}
-        />
+          <div className="form-group">
+            <label htmlFor="login-otp">OTP</label>
+            <input
+              id="login-otp"
+              type="text"
+              inputMode="numeric"
+              placeholder="Enter OTP"
+              value={otp}
+              maxLength={6}
+              onChange={(event) => setOtp(event.target.value)}
+            />
+          </div>
 
-        <button type="submit">Login</button>
-      </form>
+          <button type="submit">Login</button>
+        </form>
 
-      {error && <p>{error}</p>}
-    </div>
+        {error && <p className="error-message">{error}</p>}
+      </div>
+    </main>
   );
 }
 

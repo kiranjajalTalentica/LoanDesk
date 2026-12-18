@@ -9,6 +9,7 @@ import {
   UseInterceptors,
   ParseIntPipe,
   DefaultValuePipe,
+  Patch
 } from '@nestjs/common';
 
 import { LoanService } from './loan.service.js';
@@ -59,5 +60,15 @@ export class LoanController {
     @Param('loanApplicationId') loanApplicationId: string,
   ) {
       return this.loanService.approveLoan(loanApplicationId);
+  }
+
+  @Roles(UserRole.CREDIT)
+  @UseInterceptors(AuditInterceptor)
+  @Patch(':loanId/status')
+  updateLoanStatus(
+    @Param('loanId') loanId: string,
+    @Body('status') status: 'ACTIVE' | 'CLOSED' | 'DEFAULTED',
+  ) {
+    return this.loanService.updateLoanStatus(loanId, status);
   }
 }

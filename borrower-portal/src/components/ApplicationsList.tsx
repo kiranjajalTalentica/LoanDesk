@@ -72,7 +72,7 @@ function ApplicationsList({ role }: ApplicationsListProps) {
     <div className="container">
         <h1>Loan Applications</h1>
 
-        <p>
+        <p className="applications-total">
             Total Applications: {data?.total ?? 0}
         </p>
 
@@ -90,6 +90,7 @@ function ApplicationsList({ role }: ApplicationsListProps) {
         {data?.items.length === 0 ? (
             <p>No loan applications found.</p>
         ) : (
+            <div className="table-shell">
             <table>
                 <thead>
                     <tr>
@@ -144,10 +145,11 @@ function ApplicationsList({ role }: ApplicationsListProps) {
                     ))}
                 </tbody>
             </table>
+            </div>
         )}
 
         {/* Pagination controls */}
-        <div style={{ marginTop: '20px' }}>
+        <div className="pagination">
             <button
                 disabled={page === 1}
                 onClick={() => setPage((current) => current - 1)}
@@ -155,7 +157,7 @@ function ApplicationsList({ role }: ApplicationsListProps) {
                 Previous
             </button>
 
-            <span style={{ margin: '0 15px' }}>
+            <span className="page-number">
                 Page {data?.page ?? page} of {data?.totalPages ?? 0}
             </span>
 
@@ -172,7 +174,6 @@ function ApplicationsList({ role }: ApplicationsListProps) {
                     setPageSize(Number(event.target.value));
                     setPage(1);
                 }}
-                style={{ marginLeft: '15px' }}
             >
                 <option value={5}>5 per page</option>
                 <option value={10}>10 per page</option>

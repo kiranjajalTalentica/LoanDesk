@@ -8,6 +8,7 @@ import { EmiInstallmentEntity } from '../loan/emi-installment.entity';
 import { MandateEntity } from '../mandate/mandate.entity';
 import { WebhookEventEntity } from '../webhook/webhook-event.entity';
 import { AuditLogEntity } from '../audit/audit-log.entity';
+import { KycEntity } from '../kyc/kyc.entity';
 
 dotenv.config();
 export default new DataSource({
@@ -26,6 +27,7 @@ export default new DataSource({
     MandateEntity,
     WebhookEventEntity,
     AuditLogEntity,
+    KycEntity
   ],
 
   migrations: ['src/database/migrations/*{.ts,.js}'],

@@ -7,6 +7,8 @@ import { LoanApplicationEntity } from './loan-application.entity';
 import { DataSource } from 'typeorm';
 import { LoanEntity } from './loan.entity';
 import { EmiInstallmentEntity } from './emi-installment.entity';
+import { validateApplicationTransition, validateLoanTransition } from './loan-state-machine.js';
+
 
 export interface LoanApplication {
     loanApplicationId: string;
@@ -115,9 +117,10 @@ export class LoanService {
               throw new NotFoundException('Loan application not found');
           }
 
-          if (application.status !== 'PENDING') {
-              throw new Error('Only pending applications can be approved');
-          }
+          validateApplicationTransition(
+            application.status as 'PENDING' | 'APPROVED' | 'REJECTED',
+            'APPROVED',
+            );
 
           const loanRepository = manager.getRepository(LoanEntity);
 
@@ -171,5 +174,26 @@ export class LoanService {
           };
       });
     }
+
+    async updateLoanStatus(loanId: string, nextStatus: 'ACTIVE' | 'CLOSED' | 'DEFAULTED') {
+      const loanRepository = this.dataSource.getRepository(LoanEntity);
+
+      const loan = await loanRepository.findOne({
+          where: { id: loanId },
+      });
+
+      if (!loan) {
+          throw new NotFoundException('Loan not found');
+      }
+
+      validateLoanTransition(
+          loan.status as 'ACTIVE' | 'CLOSED' | 'DEFAULTED',
+          nextStatus,
+      );
+
+      loan.status = nextStatus;
+
+      return loanRepository.save(loan);
+  }
 }
 

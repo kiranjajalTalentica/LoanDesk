@@ -14,6 +14,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth/jwt-auth.guard'
 import { RolesGuard } from './auth/guards/roles/roles.guard';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id/correlation-id.middleware';
 import { AuditModule } from './audit/audit.module.js';
+import { WebhookModule } from './webhook/webhook.module.js';
 
 @Module({
   imports: [
@@ -47,7 +48,8 @@ import { AuditModule } from './audit/audit.module.js';
     KycModule,
     MandateModule,
     AuthModule,
-    AuditModule
+    AuditModule,
+    WebhookModule
   ],
   controllers: [AppController],
   providers: [
