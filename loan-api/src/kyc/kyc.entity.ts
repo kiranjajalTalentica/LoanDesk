@@ -16,8 +16,13 @@ export class KycEntity {
   @Column()
   borrowerId: string;
 
-  @Column({ unique: true, nullable: true })
-  providerRequestId: string | null;
+    @Column({
+    type: 'varchar',
+    length: 255,
+    unique: true,
+    nullable: true,
+    })
+    providerRequestId: string | null;
 
   @Column({ default: 'PENDING' })
   status: string;
