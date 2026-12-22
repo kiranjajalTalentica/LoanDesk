@@ -12,6 +12,7 @@ export interface MandateRequestInput {
   accountHolderName: string;
   ifscCode: string;
   amount: number;
+  type: 'ENACH' | 'UPI_AUTOPAY';
 }
 
 export type ProviderStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
@@ -25,6 +26,10 @@ export interface ProviderRequest {
   status: ProviderStatus;
   createdAt: string;
   updatedAt: string;
+  loanId?: string;
+  mandateType?: 'ENACH' | 'UPI_AUTOPAY';
+  authorizationUrl?: string;
+  umrn?: string;
 }
 
 export interface ProviderWebhookPayload {
@@ -34,4 +39,5 @@ export interface ProviderWebhookPayload {
   borrowerId: string;
   status: Exclude<ProviderStatus, 'PENDING'>;
   timestamp: string;
+  umrn?: string;
 }

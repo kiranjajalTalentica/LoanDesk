@@ -10,9 +10,20 @@ import {
   RawBodyRequest,
   UnauthorizedException,
 } from '@nestjs/common';
+
 import { Request } from 'express';
 import { WebhookService } from './webhook.service.js';
 import { Public } from '../auth/decorators/public/public.decorator.js';
+
+interface ProviderWebhookPayload {
+  event: string;
+  requestId: string;
+  type: 'KYC' | 'MANDATE';
+  borrowerId: string;
+  status: 'SUCCESS' | 'FAILED';
+  timestamp: string;
+  umrn?: string;
+}
 
 @Controller('webhooks')
 export class WebhookController {
@@ -26,23 +37,18 @@ export class WebhookController {
   async receiveProviderWebhook(
     @Req() request: RawBodyRequest<Request>,
     @Headers('x-provider-signature') signature: string,
-    @Body() payload: {
-      event: string;
-      requestId: string;
-      type: 'KYC' | 'MANDATE';
-      borrowerId: string;
-      status: 'SUCCESS' | 'FAILED';
-      timestamp: string;
-    },
+    @Body() payload: ProviderWebhookPayload,
   ) {
     const rawBody = request.rawBody;
 
     if (!rawBody) {
-      throw new UnauthorizedException('Raw request body is unavailable');
+      throw new UnauthorizedException(
+        'Raw request body is unavailable',
+      );
     }
 
     this.webhookService.verifySignature(rawBody, signature);
 
-    return this.webhookService.processKycWebhook(payload);
+    return this.webhookService.processProviderWebhook(payload);
   }
 }

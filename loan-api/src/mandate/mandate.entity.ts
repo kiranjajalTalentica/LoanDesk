@@ -9,7 +9,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 
-import { LoanEntity } from '../loan/loan.entity';
+import { LoanEntity } from '../loan/loan.entity.js';
 
 @Entity('mandates')
 export class MandateEntity {
@@ -26,8 +26,21 @@ export class MandateEntity {
   @Column({ length: 30, default: 'PENDING' })
   status: string;
 
-  @Column({ type: 'varchar', length: 100, unique: true, nullable: true })
+  @Column({
+    type: 'varchar',
+    length: 100,
+    unique: true,
+    nullable: true,
+  })
   providerReference: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 100,
+    unique: true,
+    nullable: true,
+  })
+  umrn: string | null;
 
   @Column({ type: 'timestamp', nullable: true })
   activatedAt: Date | null;

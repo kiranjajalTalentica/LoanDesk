@@ -9,9 +9,16 @@ import type {
 
 const requests = new Map<string, ProviderRequest>();
 
+export interface CreateRequestOptions {
+  loanId?: string;
+  mandateType?: 'ENACH' | 'UPI_AUTOPAY';
+  authorizationUrl?: string;
+}
+
 export function createRequest(
   type: ProviderRequestType,
   borrowerId: string,
+  options?: CreateRequestOptions,
 ): ProviderRequest {
   const now = new Date().toISOString();
 
@@ -22,6 +29,7 @@ export function createRequest(
     status: 'PENDING',
     createdAt: now,
     updatedAt: now,
+    ...options,
   };
 
   requests.set(request.requestId, request);
@@ -38,6 +46,7 @@ export function getRequest(
 export function updateRequestStatus(
   requestId: string,
   status: ProviderStatus,
+  umrn?: string,
 ): ProviderRequest | undefined {
   const request = requests.get(requestId);
 
@@ -48,6 +57,7 @@ export function updateRequestStatus(
   const updatedRequest: ProviderRequest = {
     ...request,
     status,
+    ...(umrn ? { umrn } : {}),
     updatedAt: new Date().toISOString(),
   };
 
