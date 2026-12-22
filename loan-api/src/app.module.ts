@@ -15,6 +15,7 @@ import { RolesGuard } from './auth/guards/roles/roles.guard';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id/correlation-id.middleware';
 import { AuditModule } from './audit/audit.module.js';
 import { WebhookModule } from './webhook/webhook.module.js';
+import { RedisModule } from './redis/redis.module.js';
 
 @Module({
   imports: [
@@ -49,7 +50,8 @@ import { WebhookModule } from './webhook/webhook.module.js';
     MandateModule,
     AuthModule,
     AuditModule,
-    WebhookModule
+    WebhookModule,
+    RedisModule
   ],
   controllers: [AppController],
   providers: [

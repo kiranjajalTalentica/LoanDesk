@@ -11,115 +11,57 @@ import {
   updateRequestStatus,
 } from './store';
 
+import { randomUUID } from 'node:crypto';
 import { sendWebhook } from './webhook';
 
 import type {
   KycRequestInput,
   MandateRequestInput,
-  ProviderRequest,
-  ProviderStatus,
   ProviderWebhookPayload,
 } from './types';
 
-const PORT = Number(process.env.PROVIDER_PORT ?? 4000);
-
-function parseJsonBody(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-
-    req.on('data', (chunk: Buffer) => {
-      chunks.push(chunk);
-    });
-
-    req.on('end', () => {
-      try {
-        const body = Buffer.concat(chunks).toString('utf8');
-        resolve(JSON.parse(body));
-      } catch {
-        reject(new Error('Invalid JSON body'));
-      }
-    });
-
-    req.on('error', reject);
+function sendJson(
+  response: ServerResponse,
+  statusCode: number,
+  data: unknown,
+): void {
+  response.writeHead(statusCode, {
+    'Content-Type': 'application/json',
   });
+
+  response.end(JSON.stringify(data));
 }
 
-function isObject(
-  value: unknown,
-): value is Record<string, unknown> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value)
-  );
-}
+async function readBody<T>(request: IncomingMessage): Promise<T> {
+  const chunks: Buffer[] = [];
 
-function isKycRequestInput(
-  value: unknown,
-): value is KycRequestInput {
-  if (!isObject(value)) {
-    return false;
+  for await (const chunk of request) {
+    chunks.push(Buffer.from(chunk));
   }
 
-  return (
-    typeof value.borrowerId === 'string' &&
-    value.borrowerId.trim().length > 0 &&
-    typeof value.name === 'string' &&
-    value.name.trim().length > 0 &&
-    (value.documentType === 'PAN' ||
-      value.documentType === 'AADHAAR')
-  );
-}
+  const body = Buffer.concat(chunks).toString('utf-8');
 
-function isMandateRequestInput(
-  value: unknown,
-): value is MandateRequestInput {
-  if (!isObject(value)) {
-    return false;
-  }
-
-  return (
-    typeof value.borrowerId === 'string' &&
-    value.borrowerId.trim().length > 0 &&
-    typeof value.loanId === 'string' &&
-    value.loanId.trim().length > 0 &&
-    typeof value.accountNumber === 'string' &&
-    value.accountNumber.trim().length > 0 &&
-    typeof value.accountHolderName === 'string' &&
-    value.accountHolderName.trim().length > 0 &&
-    typeof value.ifscCode === 'string' &&
-    /^[A-Z]{4}0[A-Z0-9]{6}$/.test(value.ifscCode) &&
-    typeof value.amount === 'number' &&
-    Number.isFinite(value.amount) &&
-    value.amount > 0 &&
-    (value.type === 'ENACH' || value.type === 'UPI_AUTOPAY')
-  );
+  return JSON.parse(body) as T;
 }
 
 async function processRequest(requestId: string): Promise<void> {
-  const delay = 3000 + Math.floor(Math.random() * 2001);
+  const existingRequest = getRequest(requestId);
 
-  await new Promise((resolve) => setTimeout(resolve, delay));
-
-  const status: Exclude<ProviderStatus, 'PENDING'> =
-    Math.random() < 0.8 ? 'SUCCESS' : 'FAILED';
-
-  const updatedRequest = updateRequestStatus(
-    requestId,
-    status,
-  );
-
-  if (!updatedRequest) {
-    console.error(`Request ${requestId} was not found`);
+  if (!existingRequest || existingRequest.status !== 'PENDING') {
     return;
   }
 
-  console.log(
-    `${updatedRequest.type} request ${requestId}: ${status}`,
-  );
+  const status = Math.random() > 0.1 ? 'SUCCESS' : 'FAILED';
+
+  const updatedRequest = updateRequestStatus(requestId, status);
+
+  if (!updatedRequest) {
+    return;
+  }
 
   const webhookPayload: ProviderWebhookPayload = {
     event: 'REQUEST_COMPLETED',
+    eventId: randomUUID(),
     requestId: updatedRequest.requestId,
     type: updatedRequest.type,
     borrowerId: updatedRequest.borrowerId,
@@ -127,21 +69,19 @@ async function processRequest(requestId: string): Promise<void> {
     timestamp: new Date().toISOString(),
   };
 
-  try {
-    await sendWebhook(webhookPayload);
-  } catch (error) {
-    console.error('Failed to send webhook:', error);
-  }
-}
-
-function startProcessing(request: ProviderRequest): void {
-  void processRequest(request.requestId);
+  await sendWebhook(webhookPayload);
 }
 
 async function processMandateAuthorization(
   requestId: string,
   status: 'SUCCESS' | 'FAILED',
-): Promise<ProviderRequest | undefined> {
+): Promise<void> {
+  const existingRequest = getRequest(requestId);
+
+  if (!existingRequest || existingRequest.status !== 'PENDING') {
+    return;
+  }
+
   const umrn =
     status === 'SUCCESS'
       ? `UMRN${Date.now()}`
@@ -154,15 +94,12 @@ async function processMandateAuthorization(
   );
 
   if (!updatedRequest) {
-    return undefined;
+    return;
   }
-
-  console.log(
-    `Mandate ${requestId} authorization: ${status}`,
-  );
 
   const webhookPayload: ProviderWebhookPayload = {
     event: 'REQUEST_COMPLETED',
+    eventId: randomUUID(),
     requestId: updatedRequest.requestId,
     type: 'MANDATE',
     borrowerId: updatedRequest.borrowerId,
@@ -171,197 +108,220 @@ async function processMandateAuthorization(
     ...(umrn ? { umrn } : {}),
   };
 
-  try {
-    await sendWebhook(webhookPayload);
-  } catch (error) {
-    console.error('Failed to send mandate webhook:', error);
-  }
-
-  return updatedRequest;
+  await sendWebhook(webhookPayload);
 }
 
-function sendJson(
-  res: ServerResponse,
-  statusCode: number,
-  data: unknown,
-): void {
-  res.writeHead(statusCode, {
-    'Content-Type': 'application/json',
-  });
-
-  res.end(JSON.stringify(data));
-}
-
-const server = createServer(async (req, res) => {
-  if (req.method === 'POST' && req.url === '/kyc/requests') {
+const server = createServer(
+  async (request: IncomingMessage, response: ServerResponse) => {
     try {
-      const body = await parseJsonBody(req);
+      const method = request.method;
+      const url = new URL(
+        request.url ?? '/',
+        'http://localhost:4000',
+      );
 
-      if (!isKycRequestInput(body)) {
-        sendJson(res, 400, {
-          message: 'Invalid KYC request data',
+      // Create KYC request
+      if (method === 'POST' && url.pathname === '/kyc/requests') {
+        const body = await readBody<KycRequestInput>(request);
+
+        const providerRequest = createRequest(
+          'KYC',
+          body.borrowerId,
+        );
+
+        setTimeout(() => {
+          void processRequest(providerRequest.requestId);
+        }, 3000);
+
+        sendJson(response, 202, {
+          requestId: providerRequest.requestId,
+          status: providerRequest.status,
+          message: 'KYC request created successfully',
         });
+
         return;
       }
 
-      const request = createRequest(
-        'KYC',
-        body.borrowerId,
-      );
+      // Create mandate request
+      if (method === 'POST' && url.pathname === '/mandates') {
+        const body = await readBody<MandateRequestInput>(request);
 
-      startProcessing(request);
+        const providerRequest = createRequest(
+          'MANDATE',
+          body.borrowerId,
+          {
+            loanId: body.loanId,
+            mandateType: body.type,
+          },
+        );
 
-      sendJson(res, 202, {
-        requestId: request.requestId,
-        type: request.type,
-        status: request.status,
-        message: 'KYC request accepted for processing',
-      });
-    } catch (error) {
-      sendJson(res, 400, {
-        message: error instanceof Error
-          ? error.message
-          : 'Something went wrong',
-      });
-    }
+        const authorizationUrl =
+          `http://localhost:4000/authorize/${providerRequest.requestId}`;
 
-    return;
-  }
-
-  if (req.method === 'POST' && req.url === '/mandates') {
-    try {
-      const body = await parseJsonBody(req);
-
-      if (!isMandateRequestInput(body)) {
-        sendJson(res, 400, {
-          message: 'Invalid mandate request data',
+        sendJson(response, 202, {
+          requestId: providerRequest.requestId,
+          status: providerRequest.status,
+          authorizationUrl,
+          message: 'Mandate authorization initiated',
         });
+
         return;
       }
 
-      const request = createRequest(
-        'MANDATE',
-        body.borrowerId,
-        {
-          loanId: body.loanId,
-          mandateType: body.type,
-        },
-      );
+      // Simulate customer authorization
+      if (
+        method === 'GET' &&
+        url.pathname.startsWith('/authorize/')
+      ) {
+        const requestId = url.pathname.split('/')[2];
+        const result = url.searchParams.get('result');
 
-      const authorizationUrl =
-        `http://localhost:${PORT}/authorize/${request.requestId}`;
+        if (result !== 'SUCCESS' && result !== 'FAILED') {
+          sendJson(response, 400, {
+            message: 'Provide result=SUCCESS or result=FAILED',
+          });
+          return;
+        }
 
-      request.authorizationUrl = authorizationUrl;
+        const providerRequest = getRequest(requestId);
 
-      console.log(
-        `Mandate request ${request.requestId} created. Awaiting customer authorization.`,
-      );
+        if (!providerRequest) {
+          sendJson(response, 404, {
+            message: 'Provider request not found',
+          });
+          return;
+        }
 
-      sendJson(res, 202, {
-        requestId: request.requestId,
-        type: request.type,
-        status: request.status,
-        authorizationUrl,
-        message: 'Mandate request created. Customer authorization required.',
-      });
-    } catch (error) {
-      sendJson(res, 400, {
-        message: error instanceof Error
-          ? error.message
-          : 'Something went wrong',
-      });
-    }
+        if (providerRequest.type !== 'MANDATE') {
+          sendJson(response, 400, {
+            message: 'This endpoint is only for mandate authorization',
+          });
+          return;
+        }
 
-    return;
-  }
+        if (providerRequest.status !== 'PENDING') {
+          sendJson(response, 409, {
+            message: 'Mandate request has already been processed',
+          });
+          return;
+        }
 
-  if (req.method === 'GET') {
-    const authorizationMatch =
-      req.url?.match(/^\/authorize\/([^/?]+)(?:\?(.*))?$/);
-
-    if (authorizationMatch) {
-      const requestId = decodeURIComponent(
-        authorizationMatch[1],
-      );
-
-      const query = new URLSearchParams(
-        authorizationMatch[2] ?? '',
-      );
-
-      const result = query.get('result');
-
-      if (result !== 'SUCCESS' && result !== 'FAILED') {
-        sendJson(res, 400, {
-          message: 'Provide result=SUCCESS or result=FAILED',
-        });
-        return;
-      }
-
-      const request = getRequest(requestId);
-
-      if (!request || request.type !== 'MANDATE') {
-        sendJson(res, 404, {
-          message: 'Mandate request not found',
-        });
-        return;
-      }
-
-      if (request.status !== 'PENDING') {
-        sendJson(res, 409, {
-          message: 'Mandate has already been processed',
-          status: request.status,
-        });
-        return;
-      }
-
-      const updatedRequest =
         await processMandateAuthorization(
           requestId,
           result,
         );
 
-      if (!updatedRequest) {
-        sendJson(res, 404, {
-          message: 'Mandate request not found',
+        sendJson(response, 200, {
+          requestId,
+          status: result,
+          message: 'Mandate authorization processed',
         });
+
         return;
       }
 
-      sendJson(res, 200, {
-        requestId: updatedRequest.requestId,
-        status: updatedRequest.status,
-        umrn: updatedRequest.umrn ?? null,
-        message: 'Mandate authorization processed',
+      // Get provider request status
+      if (
+        method === 'GET' &&
+        url.pathname.startsWith('/requests/')
+      ) {
+        const requestId = url.pathname.split('/')[2];
+        const providerRequest = getRequest(requestId);
+
+        if (!providerRequest) {
+          sendJson(response, 404, {
+            message: 'Provider request not found',
+          });
+          return;
+        }
+
+        sendJson(response, 200, providerRequest);
+        return;
+      }
+
+
+      // Test out-of-order mandate webhooks
+      if (
+        method === 'POST' &&
+        url.pathname === '/test/mandate-out-of-order'
+      ) {
+        const body = await readBody<{ requestId: string }>(request);
+
+        const providerRequest = getRequest(body.requestId);
+
+        if (!providerRequest) {
+          sendJson(response, 404, {
+            message: 'Provider request not found',
+          });
+          return;
+        }
+
+        if (providerRequest.type !== 'MANDATE') {
+          sendJson(response, 400, {
+            message: 'Request must be a mandate',
+          });
+          return;
+        }
+
+        const now = Date.now();
+
+        // Newer SUCCESS event
+        const successPayload: ProviderWebhookPayload = {
+          event: 'REQUEST_COMPLETED',
+          eventId: randomUUID(),
+          requestId: providerRequest.requestId,
+          type: 'MANDATE',
+          borrowerId: providerRequest.borrowerId,
+          status: 'SUCCESS',
+          timestamp: new Date(now - 60_000).toISOString(),
+          umrn: `UMRN-TEST-${now}`,
+        };
+
+        // Older FAILED event
+        const failedPayload: ProviderWebhookPayload = {
+          event: 'REQUEST_COMPLETED',
+          eventId: randomUUID(),
+          requestId: providerRequest.requestId,
+          type: 'MANDATE',
+          borrowerId: providerRequest.borrowerId,
+          status: 'FAILED',
+          timestamp: new Date(now - 120_000).toISOString(),
+        };
+
+        await sendWebhook(successPayload);
+        await sendWebhook(failedPayload);
+
+        sendJson(response, 200, {
+          message: 'Both test webhooks sent successfully',
+          events: [
+            {
+              status: 'SUCCESS',
+              timestamp: successPayload.timestamp,
+            },
+            {
+              status: 'FAILED',
+              timestamp: failedPayload.timestamp,
+            },
+          ],
+        });
+
+        return;
+      }
+
+
+      sendJson(response, 404, {
+        message: 'Route not found',
       });
+    } catch (error) {
+      console.error('Mock provider error:', error);
 
-      return;
-    }
-  }
-
-  const requestMatch = req.url?.match(
-    /^\/requests\/([^/?]+)$/,
-  );
-
-  if (req.method === 'GET' && requestMatch) {
-    const requestId = decodeURIComponent(requestMatch[1]);
-    const request = getRequest(requestId);
-
-    if (!request) {
-      sendJson(res, 404, {
-        message: 'Request not found',
+      sendJson(response, 500, {
+        message: 'Internal server error',
       });
-      return;
     }
+  },
+);
 
-    sendJson(res, 200, request);
-    return;
-  }
-
-  sendJson(res, 404, {
-    message: 'Route not found',
-  });
-});
-
-server.listen(PORT, () => {
-  console.log(`Mock Provider running on port ${PORT}`);
+server.listen(4000, () => {
+  console.log('Mock Provider running on port 4000');
 });

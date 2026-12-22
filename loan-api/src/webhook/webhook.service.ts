@@ -18,6 +18,7 @@ import { KycService } from '../kyc/kyc.service.js';
 
 interface ProviderWebhookPayload {
   event: string;
+  eventId: string;
   requestId: string;
   type: 'KYC' | 'MANDATE';
   borrowerId: string;
@@ -38,10 +39,6 @@ export class WebhookService {
     @InjectRepository(MandateEntity)
     private readonly mandateRepository: Repository<MandateEntity>,
   ) {}
-
-  // ------------------------------------------
-  // Verify webhook signature
-  // ------------------------------------------
 
   verifySignature(
     rawBody: Buffer,
@@ -77,10 +74,6 @@ export class WebhookService {
     }
   }
 
-  // ------------------------------------------
-  // Process provider webhook
-  // ------------------------------------------
-
   async processProviderWebhook(
     payload: ProviderWebhookPayload,
   ) {
@@ -90,56 +83,119 @@ export class WebhookService {
       );
     }
 
-    const existingEvent = await this.webhookRepository.findOne({
-      where: { eventId: payload.requestId },
-    });
-
-    if (existingEvent?.status === 'PROCESSED') {
-      return {
-        message: 'Webhook already processed',
-      };
-    }
-
-    const webhookEvent = existingEvent ??
-      this.webhookRepository.create({
-        provider: 'MOCK_PROVIDER',
-        eventId: payload.requestId,
-        eventType: payload.event,
-        signatureVerified: true,
-      });
-
-    webhookEvent.payload = { ...payload };
-    webhookEvent.status = 'RECEIVED';
-
-    await this.webhookRepository.save(webhookEvent);
-
-    // Route the event based on its type.
-    if (payload.type === 'KYC') {
-      await this.kycService.updateKycStatus(
-        payload.requestId,
-        payload.status,
-      );
-    } else if (payload.type === 'MANDATE') {
-      await this.updateMandateStatus(payload);
-    } else {
+    if (payload.type !== 'KYC' && payload.type !== 'MANDATE') {
       throw new BadRequestException(
         'Unsupported provider request type',
       );
     }
 
-    webhookEvent.status = 'PROCESSED';
-    webhookEvent.processedAt = new Date();
+    if (!payload.eventId?.trim()) {
+      throw new BadRequestException(
+        'Webhook event ID is required',
+      );
+    }
 
-    await this.webhookRepository.save(webhookEvent);
+    const provider = 'MOCK_PROVIDER';
+    const eventId = payload.eventId;
 
-    return {
-      message: `${payload.type} webhook processed successfully`,
-    };
+    const insertResult = await this.webhookRepository
+      .createQueryBuilder()
+      .insert()
+      .into(WebhookEventEntity)
+      .values({
+        provider,
+        eventId,
+        eventType: payload.event,
+        payload: { ...payload },
+        signatureVerified: true,
+        status: 'PROCESSING',
+      })
+      .orIgnore()
+      .returning(['id'])
+      .execute();
+
+    let shouldProcess = insertResult.raw.length > 0;
+    let webhookEvent: WebhookEventEntity;
+
+    if (shouldProcess) {
+      webhookEvent = await this.webhookRepository.findOneByOrFail({
+        id: insertResult.raw[0].id,
+      });
+    } else {
+      const existingEvent = await this.webhookRepository.findOne({
+        where: { provider, eventId },
+      });
+
+      if (!existingEvent) {
+        throw new BadRequestException(
+          'Could not retrieve webhook event',
+        );
+      }
+
+      if (existingEvent.status === 'PROCESSED') {
+        return {
+          message: 'Webhook already processed',
+        };
+      }
+
+      if (existingEvent.status === 'PROCESSING') {
+        return {
+          message: 'Webhook is already being processed',
+        };
+      }
+
+      const retryResult = await this.webhookRepository.update(
+        {
+          id: existingEvent.id,
+          status: 'FAILED',
+        },
+        {
+          status: 'PROCESSING',
+          payload: { ...payload },
+        },
+      );
+
+      shouldProcess = (retryResult.affected ?? 0) > 0;
+
+      if (!shouldProcess) {
+        return {
+          message: 'Webhook is already being processed',
+        };
+      }
+
+      webhookEvent = existingEvent;
+    }
+
+    try {
+      if (payload.type === 'KYC') {
+        await this.kycService.updateKycStatus(
+          payload.requestId,
+          payload.status,
+        );
+      } else {
+        await this.updateMandateStatus(payload);
+      }
+
+      await this.webhookRepository.update(
+        { id: webhookEvent.id },
+        {
+          status: 'PROCESSED',
+          processedAt: new Date(),
+        },
+      );
+
+      return {
+        message: `${payload.type} webhook processed successfully`,
+      };
+    } catch (error) {
+      await this.webhookRepository.update(
+        { id: webhookEvent.id },
+        { status: 'FAILED' },
+      );
+
+      throw error;
+    }
   }
-
-  // ------------------------------------------
-  // Update mandate status
-  // ------------------------------------------
 
   private async updateMandateStatus(
     payload: ProviderWebhookPayload,
@@ -162,15 +218,37 @@ export class WebhookService {
       );
     }
 
+    const incomingEventDate = new Date(payload.timestamp);
+
+    if (Number.isNaN(incomingEventDate.getTime())) {
+      throw new BadRequestException(
+        'Invalid webhook timestamp',
+      );
+    }
+
+    if (
+      mandate.lastProviderEventAt &&
+      incomingEventDate.getTime() <=
+        mandate.lastProviderEventAt.getTime()
+    ) {
+      console.log(
+        `Ignoring stale mandate event: ${payload.eventId}`,
+      );
+
+      return;
+    }
+
     if (payload.status === 'SUCCESS') {
       mandate.status = 'ACTIVE';
       mandate.umrn = payload.umrn!;
-      mandate.activatedAt = new Date();
+      mandate.activatedAt = incomingEventDate;
     } else {
       mandate.status = 'FAILED';
       mandate.umrn = null;
       mandate.activatedAt = null;
     }
+
+    mandate.lastProviderEventAt = incomingEventDate;
 
     await this.mandateRepository.save(mandate);
   }

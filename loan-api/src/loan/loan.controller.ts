@@ -17,11 +17,13 @@ import { CreateLoanApplicationDto } from './dto/create-loan-application.dto';
 import { Roles } from '../auth/decorators/roles/roles.decorator';
 import { UserRole } from '../auth/enums/user-role.enum';
 import { AuditInterceptor } from '../audit/interceptors/audit.interceptor';
+import { IdempotencyInterceptor } from '../common/interceptors/idempotency.interceptor.js';
 
 @Controller('loan')
 export class LoanController {
   constructor(private readonly loanService: LoanService) {}
 
+  @UseInterceptors(IdempotencyInterceptor)
   @Post()
   createLoanApplication(@Body() body: CreateLoanApplicationDto) {
     return this.loanService.createLoanApplication(
@@ -54,7 +56,7 @@ export class LoanController {
   }
 
   @Roles(UserRole.CREDIT)
-  @UseInterceptors(AuditInterceptor)
+  @UseInterceptors(AuditInterceptor, IdempotencyInterceptor)
   @Post(':loanApplicationId/approve')
   approveLoanApplication(
     @Param('loanApplicationId') loanApplicationId: string,

@@ -8,7 +8,11 @@ import {
 } from 'typeorm';
 
 @Entity('webhook_events')
-@Index('idx_webhook_events_event_id', ['eventId'], { unique: true })
+@Index(
+  'idx_webhook_events_provider_event_id',
+  ['provider', 'eventId'],
+  { unique: true },
+)
 export class WebhookEventEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;

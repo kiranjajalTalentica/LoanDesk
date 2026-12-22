@@ -8,6 +8,7 @@ import { MandateAdapter } from './mandate.adapter.js';
 import { MandateEntity } from './mandate.entity.js';
 import { LoanEntity } from '../loan/loan.entity.js';
 import { EmiInstallmentEntity } from '../loan/emi-installment.entity.js';
+import { IdempotencyInterceptor } from '../common/interceptors/idempotency.interceptor.js';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { EmiInstallmentEntity } from '../loan/emi-installment.entity.js';
     ]),
   ],
   controllers: [MandateController],
-  providers: [MandateService, MandateAdapter],
+  providers: [MandateService, MandateAdapter, IdempotencyInterceptor],
   exports: [MandateService],
 })
 export class MandateModule {}

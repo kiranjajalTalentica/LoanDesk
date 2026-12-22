@@ -34,6 +34,7 @@ export interface ProviderRequest {
 
 export interface ProviderWebhookPayload {
   event: 'REQUEST_COMPLETED';
+  eventId: string;
   requestId: string;
   type: ProviderRequestType;
   borrowerId: string;

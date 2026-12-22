@@ -45,6 +45,9 @@ export class MandateEntity {
   @Column({ type: 'timestamp', nullable: true })
   activatedAt: Date | null;
 
+  @Column({ type: 'timestamp', nullable: true })
+  lastProviderEventAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

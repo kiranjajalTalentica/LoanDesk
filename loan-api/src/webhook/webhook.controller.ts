@@ -17,6 +17,7 @@ import { Public } from '../auth/decorators/public/public.decorator.js';
 
 interface ProviderWebhookPayload {
   event: string;
+  eventId: string;
   requestId: string;
   type: 'KYC' | 'MANDATE';
   borrowerId: string;
