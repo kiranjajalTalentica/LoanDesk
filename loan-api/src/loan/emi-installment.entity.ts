@@ -63,4 +63,15 @@ export class EmiInstallmentEntity {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  @Column({ type: 'int', default: 0 })
+  bounceCount: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  bounceCharge: number;
 }

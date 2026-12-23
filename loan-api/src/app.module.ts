@@ -16,6 +16,13 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id/corr
 import { AuditModule } from './audit/audit.module.js';
 import { WebhookModule } from './webhook/webhook.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { BullModule } from '@nestjs/bullmq';
+import { ScheduleModule } from '@nestjs/schedule';
+import { EmiModule } from './emi/emi.module';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { ExpressAdapter } from '@bull-board/express';
+import basicAuth from 'express-basic-auth';
+import { Request, Response, NextFunction } from 'express';
 
 @Module({
   imports: [
@@ -44,6 +51,44 @@ import { RedisModule } from './redis/redis.module.js';
         synchronize: true,
       }),
     }),
+
+    ScheduleModule.forRoot(),
+
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        connection: {
+          host: configService.get<string>('REDIS_HOST') ?? '127.0.0.1',
+          port: configService.get<number>('REDIS_PORT') ?? 6379,
+        },
+      }),
+    }),
+
+    BullBoardModule.forRoot({
+      route: '/admin/queues',
+      adapter: ExpressAdapter,
+      middleware: (
+        req: Request,
+        res: Response,
+        next: NextFunction,
+      ) => {
+        const username = process.env.BULL_BOARD_USER;
+        const password = process.env.BULL_BOARD_PASSWORD;
+
+        if (!username || !password) {
+          res.status(503).send('Bull Board credentials are not configured');
+          return;
+        }
+
+        return basicAuth({
+          challenge: true,
+          users: {
+            [username]: password,
+          },
+        })(req, res, next);
+      },
+    }),
     BorrowerModule,
     LoanModule,
     KycModule,
@@ -51,7 +96,8 @@ import { RedisModule } from './redis/redis.module.js';
     AuthModule,
     AuditModule,
     WebhookModule,
-    RedisModule
+    RedisModule,
+    EmiModule
   ],
   controllers: [AppController],
   providers: [
